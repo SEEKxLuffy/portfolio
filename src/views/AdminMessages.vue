@@ -1,425 +1,86 @@
-﻿<script setup lang="ts">
-import { API_URL } from "../config";
-import { ref, onMounted, computed } from "vue";
-import { useRouter } from "vue-router";
+<script setup lang="ts">
+import { computed, onMounted, ref } from "vue";
+import { adminJson } from "../adminSession";
+import { jsonBody } from "../api";
+import { confirmAction, notify, problemMessage } from "../adminUi";
 
-const router = useRouter();
-
-interface Message {
-  id: number;
-  name: string;
-  email: string;
-  subject: string;
-  message: string;
-  is_read: boolean;
-  created_at: string;
-}
-
+interface Message { id: number; name: string; email: string; subject: string | null; message: string; is_read: boolean; archived_at: string | null; created_at: string; }
 const messages = ref<Message[]>([]);
-const loading = ref(true);
-const errorMessage = ref("");
+const selection = ref<number>();
+const selected = computed(() => messages.value.find(({ id }) => id === selection.value));
+const search = ref("");
+const filter = ref("inbox");
+const loading = ref(false);
+const busy = ref(false);
+const error = ref("");
+const filtered = computed(() => messages.value.filter((item) => {
+  const status = filter.value === "archived" ? Boolean(item.archived_at) : !item.archived_at && (filter.value !== "unread" || !item.is_read);
+  return status && [item.name, item.email, item.subject, item.message].some((value) => value?.toLowerCase().includes(search.value.toLowerCase()));
+}));
 
-const unreadCount = computed(() => {
-  return messages.value.filter((message) => !message.is_read).length;
-});
+async function load() {
+  loading.value = true; error.value = "";
+  try { messages.value = await adminJson<Message[]>("/api/messages"); }
+  catch (problem) { error.value = problemMessage(problem); }
+  finally { loading.value = false; }
+}
+onMounted(load);
 
-// ==============================
-// LOAD MESSAGES
-// ==============================
-
-const loadMessages = async () => {
-  loading.value = true;
-  errorMessage.value = "";
-
+async function update(item: Message, change: { is_read?: boolean; archived?: boolean }) {
+  busy.value = true; error.value = "";
   try {
-    const response = await fetch(
-      `${API_URL}/api/messages`
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to load messages");
+    const updated = await adminJson<Message>("/api/messages/" + item.id, jsonBody("PUT", change));
+    messages.value = messages.value.map((message) => message.id === updated.id ? updated : message);
+    if (change.archived !== undefined) {
+      selection.value = undefined;
+      notify(change.archived ? "Message archived." : "Message restored.");
     }
-
-    const data = await response.json();
-
-    console.log("Messages received from backend:", data);
-
-    messages.value = data;
-  } catch (error) {
-    console.error("Error loading messages:", error);
-
-    errorMessage.value =
-      error instanceof Error
-        ? error.message
-        : "Failed to load messages.";
-  } finally {
-    loading.value = false;
-  }
-};
-
-// ==============================
-// MARK AS READ
-// ==============================
-
-const markAsRead = async (message: Message) => {
-  if (message.is_read) {
-    return;
-  }
-
+  } catch (problem) { error.value = problemMessage(problem); }
+  finally { busy.value = false; }
+}
+async function remove(item: Message) {
+  if (!await confirmAction("Delete this message?", "This permanently removes the message from the inbox.")) return;
+  busy.value = true; error.value = "";
   try {
-    const response = await fetch(
-      `${API_URL}/api/messages/${message.id}`,
-      {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          is_read: true,
-        }),
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to mark message as read");
-    }
-
-    message.is_read = true;
-  } catch (error) {
-    console.error("Error marking message as read:", error);
-    alert("Failed to mark message as read.");
-  }
-};
-
-// ==============================
-// DELETE MESSAGE
-// ==============================
-
-const deleteMessage = async (id: number) => {
-  const confirmed = confirm(
-    "Are you sure you want to delete this message?"
-  );
-
-  if (!confirmed) {
-    return;
-  }
-
-  try {
-    const response = await fetch(
-      `${API_URL}/api/messages/${id}`,
-      {
-        method: "DELETE",
-      }
-    );
-
-    if (!response.ok) {
-      const errorData = await response.json();
-
-      throw new Error(
-        errorData.message || "Failed to delete message"
-      );
-    }
-
-    await loadMessages();
-  } catch (error) {
-    console.error(error);
-
-    if (error instanceof Error) {
-      alert(error.message);
-    } else {
-      alert("Failed to delete message.");
-    }
-  }
-};
-
-// ==============================
-// FORMAT DATE
-// ==============================
-
-const formatDate = (date: string) => {
-  if (!date) {
-    return "";
-  }
-
-  return new Date(date).toLocaleString();
-};
-
-// ==============================
-// BACK
-// ==============================
-
-const goBack = () => {
-  router.push("/admin");
-};
-
-// ==============================
-// INITIAL LOAD
-// ==============================
-
-onMounted(() => {
-  loadMessages();
-});
+    await adminJson("/api/messages/" + item.id, { method: "DELETE" });
+    messages.value = messages.value.filter(({ id }) => id !== item.id);
+    selection.value = undefined;
+    notify("Message deleted.");
+  } catch (problem) { error.value = problemMessage(problem); }
+  finally { busy.value = false; }
+}
+function open(item: Message) {
+  selection.value = item.id;
+  if (!item.is_read && !busy.value) void update(item, { is_read: true });
+}
 </script>
-
 <template>
-  <div class="min-h-screen bg-slate-950 text-white">
-
-    <!-- HEADER -->
-    <header
-      class="border-b border-white/[0.08] bg-slate-950/90"
-    >
-      <div class="mx-auto max-w-6xl px-6 py-6">
-
-        <button
-          @click="goBack"
-          class="mb-6 inline-flex items-center gap-2 text-sm text-slate-400 transition hover:text-white"
-        >
-          â† Back to Dashboard
-        </button>
-
-        <div
-          class="flex flex-col justify-between gap-5 sm:flex-row sm:items-end"
-        >
-          <div>
-            <p
-              class="text-sm font-semibold uppercase tracking-[0.25em] text-blue-400"
-            >
-              Admin
-            </p>
-
-            <h1
-              class="mt-2 text-3xl font-bold tracking-tight sm:text-4xl"
-            >
-              Messages
-            </h1>
-
-            <p class="mt-2 text-slate-400">
-              Messages submitted through your portfolio.
-            </p>
-          </div>
-
-          <button
-            @click="loadMessages"
-            class="rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5 text-sm font-medium text-slate-300 transition hover:border-blue-500/30 hover:bg-blue-500/10 hover:text-white"
-          >
-            â†» Refresh
-          </button>
+  <section class="admin-shell space-y-5">
+    <header class="admin-heading"><h1>Contact messages</h1></header>
+    <p v-if="error" role="alert" class="text-rose-200">{{ error }} <button type="button" class="text-action" @click="load">Try again</button></p>
+    <div class="flex flex-wrap gap-4">
+      <label class="field-label">Search messages<input v-model="search" class="field" type="search" /></label>
+      <label class="field-label">Mailbox<select v-model="filter" class="field" @change="selection = undefined"><option value="inbox">Inbox</option><option value="unread">Unread</option><option value="archived">Archive</option></select></label>
+    </div>
+    <div class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+      <div>
+        <p v-if="loading" role="status" class="text-slate-300">Loading messages…</p>
+        <p v-else-if="!filtered.length && !error" class="text-slate-300">No matching messages.</p>
+        <ul v-else class="space-y-2">
+          <li v-for="item in filtered" :key="item.id"><button type="button" class="surface w-full p-4 text-left hover:border-blue-300/60" :aria-pressed="selection === item.id" @click="open(item)"><span class="block font-semibold wrap-anywhere">{{ item.subject || 'No subject' }}</span><span class="text-sm text-slate-300 wrap-anywhere">{{ item.name }} · {{ item.is_read ? "Read" : "Unread" }}</span></button></li>
+        </ul>
+      </div>
+      <article v-if="selected" class="surface min-w-0 self-start p-5">
+        <h2 class="section-title wrap-anywhere">{{ selected.subject || 'No subject' }}</h2>
+        <p class="mt-2 text-slate-300 wrap-anywhere">{{ selected.name }} · {{ selected.email }}</p>
+        <p class="my-5 whitespace-pre-wrap text-slate-200 wrap-anywhere">{{ selected.message }}</p>
+        <div class="flex flex-wrap gap-2">
+          <a :href="'mailto:' + encodeURIComponent(selected.email) + '?subject=' + encodeURIComponent('Re: ' + (selected.subject || 'Portfolio message'))" class="button-primary">Reply by email</a>
+          <button type="button" class="button-secondary" :disabled="busy" @click="update(selected, { is_read: !selected.is_read })">{{ selected.is_read ? "Mark unread" : "Mark read" }}</button>
+          <button type="button" class="button-secondary" :disabled="busy" @click="update(selected, { archived: !selected.archived_at })">{{ selected.archived_at ? "Restore" : "Archive" }}</button>
+          <button type="button" class="button-danger" :disabled="busy" @click="remove(selected)">Delete</button>
         </div>
-
-      </div>
-    </header>
-
-
-    <!-- MAIN -->
-    <main class="mx-auto max-w-6xl px-6 py-10">
-
-      <!-- STATS -->
-      <div
-        class="mb-8 grid grid-cols-1 gap-4 sm:grid-cols-2"
-      >
-
-        <div
-          class="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5"
-        >
-          <p
-            class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500"
-          >
-            Total Messages
-          </p>
-
-          <p class="mt-2 text-3xl font-bold">
-            {{ messages.length }}
-          </p>
-        </div>
-
-        <div
-          class="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5"
-        >
-          <p
-            class="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500"
-          >
-            Unread
-          </p>
-
-          <p class="mt-2 text-3xl font-bold text-blue-400">
-            {{ unreadCount }}
-          </p>
-        </div>
-
-      </div>
-
-
-      <!-- ERROR -->
-      <div
-        v-if="errorMessage"
-        class="mb-6 rounded-2xl border border-red-500/20 bg-red-500/10 p-5 text-red-300"
-      >
-        <p class="font-medium">
-          {{ errorMessage }}
-        </p>
-
-        <button
-          @click="loadMessages"
-          class="mt-3 text-sm font-semibold text-red-200 underline"
-        >
-          Try again
-        </button>
-      </div>
-
-
-      <!-- LOADING -->
-      <div
-        v-if="loading"
-        class="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-10 text-center"
-      >
-        <div
-          class="mx-auto h-7 w-7 animate-spin rounded-full border-2 border-slate-700 border-t-blue-500"
-        ></div>
-
-        <p class="mt-4 text-sm text-slate-400">
-          Loading messages...
-        </p>
-      </div>
-
-
-      <!-- EMPTY -->
-      <div
-        v-else-if="!errorMessage && messages.length === 0"
-        class="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-12 text-center"
-      >
-        <div
-          class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-500/10 text-2xl"
-        >
-          âœ‰
-        </div>
-
-        <h2 class="mt-5 text-xl font-semibold">
-          No messages yet
-        </h2>
-
-        <p class="mt-2 text-slate-400">
-          Messages submitted through your contact form will appear here.
-        </p>
-      </div>
-
-
-      <!-- MESSAGES -->
-      <div
-        v-else
-        class="space-y-5"
-      >
-
-        <div
-          v-for="message in messages"
-          :key="message.id"
-          @click="markAsRead(message)"
-          class="group cursor-pointer rounded-2xl border bg-white/[0.03] p-6 transition duration-200 hover:bg-white/[0.05]"
-          :class="
-            message.is_read
-              ? 'border-white/[0.08]'
-              : 'border-blue-500/30 bg-blue-500/[0.04]'
-          "
-        >
-
-          <!-- TOP -->
-          <div
-            class="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between"
-          >
-
-            <div class="min-w-0">
-
-              <div class="flex flex-wrap items-center gap-3">
-
-                <h2
-                  class="break-words text-xl font-semibold text-white"
-                >
-                  {{ message.subject || "No Subject" }}
-                </h2>
-
-                <span
-                  v-if="!message.is_read"
-                  class="rounded-full border border-blue-500/20 bg-blue-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-blue-400"
-                >
-                  Unread
-                </span>
-
-                <span
-                  v-else
-                  class="rounded-full border border-white/[0.08] bg-white/[0.04] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500"
-                >
-                  Read
-                </span>
-
-              </div>
-
-
-              <div class="mt-3 flex flex-col gap-1">
-
-                <p class="font-medium text-blue-400">
-                  {{ message.name }}
-                </p>
-
-                <a
-                  :href="`mailto:${message.email}`"
-                  @click.stop
-                  class="w-fit text-sm text-slate-400 transition hover:text-white"
-                >
-                  {{ message.email }}
-                </a>
-
-              </div>
-
-            </div>
-
-
-            <!-- DELETE -->
-            <button
-              @click.stop="deleteMessage(message.id)"
-              class="shrink-0 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-2.5 text-sm font-medium text-red-400 transition hover:bg-red-500/20 hover:text-red-300"
-            >
-              Delete
-            </button>
-
-          </div>
-
-
-          <!-- DIVIDER -->
-          <div
-            class="my-5 border-t border-white/[0.06]"
-          ></div>
-
-
-          <!-- MESSAGE -->
-          <div>
-            <p
-              class="whitespace-pre-line break-words leading-7 text-slate-300"
-            >
-              {{ message.message }}
-            </p>
-          </div>
-
-
-          <!-- DATE -->
-          <div
-            v-if="message.created_at"
-            class="mt-6 flex items-center justify-between gap-4"
-          >
-            <p class="text-xs text-slate-500">
-              {{ formatDate(message.created_at) }}
-            </p>
-
-            <p
-              class="text-xs text-slate-600"
-            >
-              ID #{{ message.id }}
-            </p>
-          </div>
-
-        </div>
-
-      </div>
-
-    </main>
-
-  </div>
+      </article>
+    </div>
+  </section>
 </template>

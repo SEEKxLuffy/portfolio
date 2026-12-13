@@ -23,6 +23,13 @@ dist-ssr/
 !**/.env.example
 **/*env copy*
 
+# Database backups are private. Migrations contain schema and approved public seed data.
+/.local-backups/
+/.local-qa/
+*_backup.sql
+*.dump
+*.backup
+
 # Uploaded files
 backend/uploads/
 
@@ -39,3 +46,8 @@ backend/uploads/
 *.njsproj
 *.sln
 *.sw?
+
+# Local review and deployment artifacts
+/review/
+/pnpm-lock.yaml
+/.vercel/

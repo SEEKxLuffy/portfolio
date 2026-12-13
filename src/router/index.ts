@@ -1,180 +1,62 @@
-
 import { createRouter, createWebHistory } from "vue-router";
-
-// Public pages
+import { checkAdminSession, hasAdminSession } from "../adminSession";
+import { loadSite } from "../siteContent";
 import Home from "../views/Home.vue";
-import Projects from "../views/Projects.vue";
-import Skills from "../views/Skills.vue";
-import Education from "../views/Education.vue";
-import Experience from "../views/Experience.vue";
-import Interests from "../views/Interests.vue";
-import Contact from "../views/Contact.vue";
 
-// Admin
-import AdminLogin from "../views/AdminLogin.vue";
-import AdminLayout from "../layouts/AdminLayout.vue";
-import AdminDashboard from "../views/AdminDashboard.vue";
-import AdminProfile from "../views/AdminProfile.vue";
-import AdminProjects from "../views/AdminProjects.vue";
-import AdminSkills from "../views/AdminSkills.vue";
-import AdminEducation from "../views/AdminEducation.vue";
-import AdminExperience from "../views/AdminExperience.vue";
-import AdminInterests from "../views/AdminInterests.vue";
-import AdminMessages from "../views/AdminMessages.vue";
-
+const collection = () => import("../views/AdminCollection.vue");
 const router = createRouter({
   history: createWebHistory(),
-
+  scrollBehavior(to, _from, savedPosition) {
+    if (savedPosition) return savedPosition;
+    const target = to.hash && document.getElementById(to.hash.slice(1));
+    return target ? { el: target, top: 96 } : { top: 0 };
+  },
   routes: [
-    // ==========================
-    // PUBLIC PORTFOLIO
-    // ==========================
-
+    { path: "/", name: "Home", component: Home, meta: { title: "Home" } },
+    { path: "/about", name: "About", component: () => import("../views/About.vue"), meta: { title: "About" } },
+    { path: "/projects", name: "Projects", component: () => import("../views/Projects.vue"), meta: { title: "Projects" } },
+    { path: "/projects/:slug", name: "ProjectDetail", component: () => import("../views/ProjectDetail.vue"), meta: { title: "Project" } },
+    { path: "/resume", name: "Resume", component: () => import("../views/Resume.vue"), meta: { title: "Résumé" } },
+    { path: "/experience", name: "Experience", component: () => import("../views/Experience.vue"), meta: { title: "Experience" } },
+    { path: "/skills", name: "Skills", component: () => import("../views/Skills.vue"), meta: { title: "Skills" } },
+    { path: "/education", name: "Education", component: () => import("../views/Education.vue"), meta: { title: "Qualifications" } },
+    { path: "/interests", name: "Interests", component: () => import("../views/Interests.vue"), meta: { title: "Interests" } },
+    { path: "/contact", name: "Contact", component: () => import("../views/Contact.vue"), meta: { title: "Contact" } },
+    { path: "/admin/login", name: "AdminLogin", component: () => import("../views/AdminLogin.vue"), meta: { title: "Admin sign-in", private: true } },
     {
-      path: "/",
-      name: "Home",
-      component: Home,
-    },
-
-    {
-      path: "/about",
-      name: "About",
-      component: () => import("../views/About.vue"),
-    },
-
-    {
-      path: "/projects",
-      name: "Projects",
-      component: Projects,
-    },
-
-    {
-      path: "/skills",
-      name: "Skills",
-      component: Skills,
-    },
-
-    {
-      path: "/education",
-      name: "Education",
-      component: Education,
-    },
-
-    {
-      path: "/experience",
-      name: "Experience",
-      component: Experience,
-    },
-
-    {
-      path: "/interests",
-      name: "Interests",
-      component: Interests,
-    },
-
-    {
-      path: "/contact",
-      name: "Contact",
-      component: Contact,
-    },
-
-    // ==========================
-    // ADMIN LOGIN
-    // ==========================
-
-    {
-      path: "/admin/login",
-      name: "AdminLogin",
-      component: AdminLogin,
-    },
-
-    // ==========================
-    // ADMIN PANEL
-    // ==========================
-
-    {
-      path: "/admin",
-      component: AdminLayout,
-      meta: {
-        requiresAuth: true,
-      },
-
+      path: "/admin", component: () => import("../layouts/AdminLayout.vue"), meta: { requiresAuth: true, private: true, title: "Portfolio CMS" },
       children: [
-        {
-          path: "",
-          name: "AdminDashboard",
-          component: AdminDashboard,
-        },
-
-        {
-          path: "profile",
-          name: "AdminProfile",
-          component: AdminProfile,
-        },
-
-        {
-          path: "skills",
-          name: "AdminSkills",
-          component: AdminSkills,
-        },
-
-        {
-          path: "education",
-          name: "AdminEducation",
-          component: AdminEducation,
-        },
-
-        {
-          path: "experience",
-          name: "AdminExperience",
-          component: AdminExperience,
-        },
-
-        {
-          path: "projects",
-          name: "AdminProjects",
-          component: AdminProjects,
-        },
-
-        {
-          path: "interests",
-          name: "AdminInterests",
-          component: AdminInterests,
-        },
-
-        {
-          path: "messages",
-          name: "AdminMessages",
-          component: AdminMessages,
-        },
+        { path: "", name: "AdminDashboard", component: () => import("../views/AdminDashboard.vue") },
+        { path: "profile", name: "AdminProfile", component: () => import("../views/AdminProfile.vue") },
+        { path: "projects", name: "AdminProjects", component: () => import("../views/AdminProjects.vue") },
+        { path: "skills", name: "AdminSkills", component: collection, props: { resource: "skills", title: "Skills" } },
+        { path: "education", name: "AdminEducation", component: collection, props: { resource: "education", title: "Education" } },
+        { path: "experience", name: "AdminExperience", component: collection, props: { resource: "experience", title: "Experience" } },
+        { path: "interests", name: "AdminInterests", component: collection, props: { resource: "interests", title: "Interests" } },
+        { path: "certifications", name: "AdminCertifications", component: collection, props: { resource: "certifications", title: "Certifications" } },
+        { path: "messages", name: "AdminMessages", component: () => import("../views/AdminMessages.vue") },
+        { path: "media", name: "AdminMedia", component: () => import("../views/AdminAssets.vue"), props: { mode: "media" } },
+        { path: "resume", name: "AdminResume", component: () => import("../views/AdminAssets.vue"), props: { mode: "resume" } },
+        { path: "settings", name: "AdminSettings", component: () => import("../views/AdminSettings.vue"), props: { mode: "site" } },
+        { path: "seo", name: "AdminSeo", component: () => import("../views/AdminSettings.vue"), props: { mode: "seo" } },
+        { path: "security", name: "AdminSecurity", component: () => import("../views/AdminSecurity.vue") },
       ],
     },
+    { path: "/:pathMatch(.*)*", name: "NotFound", component: () => import("../views/NotFound.vue"), meta: { title: "Page not found" } },
   ],
 });
-
-// ==========================
-// AUTHENTICATION GUARD
-// ==========================
-
-router.beforeEach((to) => {
-  const isLoggedIn =
-    localStorage.getItem("adminLoggedIn") === "true";
-
-  // Block protected admin pages
-  if (to.meta.requiresAuth && !isLoggedIn) {
-    return {
-      name: "AdminLogin",
-    };
+router.beforeEach(async (to, from) => {
+  if (to.meta.requiresAuth) {
+    if (!hasAdminSession()) return { name: "AdminLogin" };
+    if (!from.meta.requiresAuth && from.name !== "AdminLogin" && !await checkAdminSession().catch(() => true)) return { name: "AdminLogin" };
   }
-
-  // Logged-in admin should not return to login
-  if (to.name === "AdminLogin" && isLoggedIn) {
-    return {
-      name: "AdminDashboard",
-    };
-  }
-
   return true;
 });
-
+router.afterEach((to, from, failure) => {
+  if (failure) return;
+  if (!to.meta.private) void loadSite();
+  if (from.name && to.path !== from.path) requestAnimationFrame(() => {
+    document.getElementById(to.meta.requiresAuth ? "admin-main" : "main-content")?.focus({ preventScroll: true });
+  });
+});
 export default router;

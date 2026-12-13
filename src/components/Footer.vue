@@ -1,103 +1,25 @@
-```vue
+<script setup lang="ts">
+import { useSiteContent } from "../siteContent";
+import { externalUrl } from "../portfolio";
+const { profile, settings } = useSiteContent();
+</script>
 <template>
-  <footer class="border-t border-gray-800 bg-gray-950 text-white">
-    <div class="mx-auto max-w-7xl px-4 py-14 sm:px-6 md:px-8 lg:px-10">
-
-      <!-- MAIN FOOTER -->
-      <div
-        class="flex flex-col gap-10 md:flex-row md:items-start md:justify-between"
-      >
-        <!-- BRAND -->
-        <div class="max-w-sm text-center md:text-left">
-          <router-link
-            to="/"
-            class="inline-block text-2xl font-bold tracking-tight transition hover:opacity-90"
-          >
-            Manish<span class="text-blue-500">.</span>
-          </router-link>
-
-          <p class="mt-3 text-sm leading-6 text-gray-500">
-            Frontend Developer focused on building clean, responsive,
-            and user-friendly web experiences.
-          </p>
-        </div>
-
-        <!-- NAVIGATION -->
-        <div class="text-center md:text-right">
-          <p
-            class="text-xs font-semibold uppercase tracking-[0.2em] text-gray-600"
-          >
-            Explore
-          </p>
-
-          <nav
-            class="mt-4 flex flex-wrap justify-center gap-x-6 gap-y-3 md:justify-end"
-          >
-            <router-link
-              to="/"
-              class="text-sm text-gray-400 transition-colors duration-200 hover:text-white"
-            >
-              Home
-            </router-link>
-
-            <router-link
-              to="/projects"
-              class="text-sm text-gray-400 transition-colors duration-200 hover:text-blue-400"
-            >
-              Projects
-            </router-link>
-
-            <router-link
-              to="/skills"
-              class="text-sm text-gray-400 transition-colors duration-200 hover:text-blue-400"
-            >
-              Skills
-            </router-link>
-
-            <router-link
-              to="/experience"
-              class="text-sm text-gray-400 transition-colors duration-200 hover:text-blue-400"
-            >
-              Experience
-            </router-link>
-
-            <router-link
-              to="/education"
-              class="text-sm text-gray-400 transition-colors duration-200 hover:text-blue-400"
-            >
-              Education
-            </router-link>
-
-            <router-link
-              to="/contact"
-              class="text-sm text-gray-400 transition-colors duration-200 hover:text-blue-400"
-            >
-              Contact
-            </router-link>
-          </nav>
-        </div>
+  <footer class="portfolio-footer border-t border-white/10 bg-slate-900/50">
+    <div class="page-shell grid gap-7 py-9 sm:grid-cols-2">
+      <div>
+        <RouterLink to="/" class="text-lg font-semibold">{{ settings?.site_name || profile?.name || "Manish Tamang" }}</RouterLink>
+        <p v-if="profile?.job_title" class="mt-1 text-slate-300">{{ profile.job_title }}</p>
+        <p v-if="settings?.footer_text" class="mt-2 whitespace-pre-line text-sm text-slate-300">{{ settings.footer_text }}</p>
+        <p v-if="profile?.availability" class="mt-2 text-sm text-cyan-200">{{ profile.availability }}</p>
       </div>
-
-      <!-- DIVIDER -->
-      <div class="my-10 h-px bg-gray-800"></div>
-
-      <!-- BOTTOM -->
-      <div
-        class="flex flex-col items-center justify-between gap-4 text-center sm:flex-row sm:text-left"
-      >
-        <p class="text-xs leading-5 text-gray-600 sm:text-sm">
-          © {{ new Date().getFullYear() }} Manish Tamang. All rights reserved.
-        </p>
-
-        <p class="text-xs text-gray-600 sm:text-sm">
-          Built with
-          <span class="text-gray-400">Vue</span>
-          &
-          <span class="text-gray-400">Tailwind CSS</span>
-        </p>
-      </div>
-
+      <nav aria-label="Footer navigation" class="flex flex-wrap items-start gap-x-5 sm:justify-end">
+        <RouterLink to="/projects" class="text-action">Projects</RouterLink><RouterLink to="/resume" class="text-action">Résumé</RouterLink>
+        <RouterLink to="/contact" class="text-action">Contact</RouterLink>
+        <a v-if="externalUrl(profile?.github)" :href="externalUrl(profile?.github)" class="text-action">GitHub</a>
+        <a v-if="externalUrl(profile?.linkedin)" :href="externalUrl(profile?.linkedin)" class="text-action">LinkedIn</a>
+        <a v-if="profile?.email" :href="'mailto:' + profile.email" class="text-action wrap-anywhere">{{ profile.email }}</a>
+      </nav>
+      <small class="text-slate-400">© {{ new Date().getFullYear() }} {{ profile?.name || "Manish Tamang" }}</small>
     </div>
   </footer>
 </template>
-```

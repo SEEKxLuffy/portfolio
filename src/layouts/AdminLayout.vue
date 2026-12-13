@@ -1,94 +1,28 @@
-```vue
 <script setup lang="ts">
-import { ref, watch } from "vue";
-import { useRoute } from "vue-router";
+import { ref } from "vue";
 import AdminSidebar from "../components/AdminSidebar.vue";
+import AdminFeedback from "../components/AdminFeedback.vue";
 
-const route = useRoute();
-const isSidebarOpen = ref(false);
-
-watch(
-  () => route.fullPath,
-  () => {
-    isSidebarOpen.value = false;
-  }
-);
+const navigation = ref<HTMLDialogElement | null>(null);
+function closeNavigation() { navigation.value?.close(); }
 </script>
 
 <template>
-  <div class="min-h-screen w-full bg-gray-950 text-white">
-    <!-- Mobile Header -->
-    <header
-      class="sticky top-0 z-40 flex h-16 items-center gap-4 border-b border-gray-800 bg-gray-900 px-4 md:hidden"
-    >
-      <button
-        type="button"
-        aria-label="Toggle navigation"
-        :aria-expanded="isSidebarOpen"
-        class="rounded-lg p-2 hover:bg-gray-800"
-        @click="isSidebarOpen = !isSidebarOpen"
-      >
-        <svg
-          v-if="!isSidebarOpen"
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke-width="2"
-          stroke="currentColor"
-          class="h-6 w-6"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="M4 6h16M4 12h16M4 18h16"
-          />
-        </svg>
-
-        <svg
-          v-else
-          xmlns="http://www.w3.org/2000/svg"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke-width="2"
-          stroke="currentColor"
-          class="h-6 w-6"
-        >
-          <path
-            stroke-linecap="round"
-            stroke-linejoin="round"
-            d="m6 6 12 12M18 6 6 18"
-          />
-        </svg>
-      </button>
-
-      <span class="text-lg font-bold">
-        Manish<span class="text-blue-500">.</span>
-      </span>
-
-      <span class="ml-auto text-xs text-gray-400">Admin Panel</span>
+  <div class="min-h-screen bg-slate-950">
+    <a href="#admin-main" class="skip-link fixed left-3 top-3 z-[60] -translate-y-24 rounded bg-white p-3 font-bold text-slate-950 focus:translate-y-0">Skip to content</a>
+    <header class="sticky top-0 z-30 flex min-h-14 items-center justify-between gap-3 border-b border-white/10 bg-slate-950 px-4 md:hidden">
+      <span class="font-semibold">Portfolio CMS</span><button type="button" aria-haspopup="dialog" class="button-secondary" @click="navigation?.showModal()">Menu</button>
     </header>
-
-    <!-- Mobile Backdrop -->
-    <button
-      v-if="isSidebarOpen"
-      type="button"
-      aria-label="Close navigation"
-      class="fixed inset-0 z-40 bg-black/60 md:hidden"
-      @click="isSidebarOpen = false"
-    />
-
-    <!-- Sidebar -->
-    <AdminSidebar
-      :mobile-open="isSidebarOpen"
-      @close="isSidebarOpen = false"
-    />
-
-    <!-- Main Content -->
-    <main
-      class="min-h-[calc(100vh-4rem)] min-w-0 px-4 py-5 sm:px-6 md:ml-64 md:min-h-screen md:px-8 md:py-8"
-    >
-      <router-view />
+    <dialog ref="navigation" aria-label="Portfolio CMS menu" class="m-0 h-dvh max-h-dvh w-[min(88vw,19rem)] max-w-none overflow-y-auto border-r border-white/10 bg-slate-950 text-white backdrop:bg-black/70">
+      <div class="flex items-center justify-between border-b border-white/10 p-4"><span class="font-semibold">Portfolio CMS</span><button type="button" autofocus class="button-secondary" @click="closeNavigation">Close</button></div>
+      <AdminSidebar @close="closeNavigation" />
+    </dialog>
+    <aside class="fixed inset-y-0 left-0 hidden w-56 overflow-y-auto border-r border-white/10 bg-slate-950 md:block">
+      <p class="border-b border-white/10 px-4 py-5 font-semibold">Portfolio CMS</p><AdminSidebar />
+    </aside>
+    <main id="admin-main" tabindex="-1" class="min-w-0 px-4 py-6 sm:px-6 md:ml-56 md:py-8">
+      <RouterView v-slot="{ Component }"><component :is="Component" :key="$route.path" /></RouterView>
     </main>
+    <AdminFeedback />
   </div>
 </template>
-```
