@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
 import { useRouter } from "vue-router";
+import { API_URL } from "../config";
 
 const router = useRouter();
 
@@ -33,7 +34,7 @@ const saving = ref(false);
 const loadExperience = async () => {
   try {
     const response = await fetch(
-      "http://localhost:3000/api/experience"
+      `${API_URL}/api/experience`
     );
 
     if (!response.ok) {
@@ -82,8 +83,8 @@ const saveExperience = async () => {
 
     const url =
       editingExperienceId.value !== null
-        ? `http://localhost:3000/api/experience/${editingExperienceId.value}`
-        : "http://localhost:3000/api/experience";
+        ? `${API_URL}/api/experience/${editingExperienceId.value}`
+        : `${API_URL}/api/experience`;
 
     const response = await fetch(url, {
       method,
@@ -157,7 +158,7 @@ const deleteExperience = async (id: number) => {
 
   try {
     const response = await fetch(
-      `http://localhost:3000/api/experience/${id}`,
+      `${API_URL}/api/experience/${id}`,
       {
         method: "DELETE",
       }
