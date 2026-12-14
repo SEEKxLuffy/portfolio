@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, nextTick, onMounted, onUnmounted, ref } from "vue";
 import { adminJson } from "../adminSession";
 import { confirmAction, notify, problemMessage, useUnsavedChanges } from "../adminUi";
+import ProfilePhotoCrop from "../components/ProfilePhotoCrop.vue";
 import { API_URL } from "../config";
 import { externalUrl, type Profile } from "../portfolio";
 
@@ -20,9 +21,13 @@ const values = ref<Record<string, string>>({});
 const snapshot = ref("");
 const file = ref<File | null>(null);
 const preview = ref("");
+const photoInput = ref<HTMLInputElement | null>(null);
+const cropSource = ref<{ url: string; original?: File }>();
+const maxPhotoBytes = 5 * 1024 * 1024;
 const loading = ref(false);
 const loaded = ref(false);
 const saving = ref(false);
+const removing = ref(false);
 const error = ref("");
 const dirty = computed(() => loaded.value && (Boolean(file.value) || JSON.stringify(values.value) !== snapshot.value));
 const image = computed(() => preview.value || externalUrl(profile.value?.image, API_URL));
@@ -32,7 +37,18 @@ function clearFile() {
   if (preview.value) URL.revokeObjectURL(preview.value);
   preview.value = ""; file.value = null;
 }
-onUnmounted(clearFile);
+function clearCrop() {
+  if (cropSource.value?.original) URL.revokeObjectURL(cropSource.value.url);
+  cropSource.value = undefined;
+}
+function closeCrop() {
+  clearCrop();
+  void nextTick(() => photoInput.value?.focus());
+}
+onUnmounted(() => {
+  clearCrop();
+  clearFile();
+});
 function receive(data: Profile | null) {
   profile.value = data;
   const source = (data ?? {}) as Record<string, unknown>;
@@ -51,11 +67,22 @@ function chooseFile(event: Event) {
   const selected = input.files?.[0];
   input.value = "";
   if (!selected) return;
-  if (selected.size > 5 * 1024 * 1024) { error.value = "The profile photo must be 5 MB or smaller."; return; }
-  clearFile(); error.value = "";
-  file.value = selected; preview.value = URL.createObjectURL(selected);
+  if (selected.size > maxPhotoBytes) { error.value = "The profile photo must be 5 MB or smaller."; return; }
+  error.value = "";
+  cropSource.value = { url: URL.createObjectURL(selected), original: selected };
+}
+function editPhoto() {
+  if (image.value) cropSource.value = { url: image.value };
+}
+function selectPhoto(selected: File) {
+  clearFile();
+  file.value = selected;
+  preview.value = URL.createObjectURL(selected);
+  error.value = "";
+  closeCrop();
 }
 async function save() {
+  if (saving.value || removing.value || cropSource.value) return;
   saving.value = true; error.value = "";
   try {
     const form = new FormData();
@@ -69,10 +96,12 @@ async function save() {
 }
 async function removeImage() {
   if (!profile.value?.id || !await confirmAction("Remove the profile photo?", "This clears the photo from the public profile.", "Remove photo")) return;
+  removing.value = true;
   try {
     profile.value = await adminJson<Profile>("/api/profile/" + profile.value.id + "/image", { method: "DELETE" });
     clearFile(); notify("Profile photo removed.");
   } catch (problem) { error.value = problemMessage(problem); }
+  finally { removing.value = false; }
 }
 </script>
 
@@ -84,9 +113,12 @@ async function removeImage() {
     <form v-if="loaded" class="space-y-4" @submit.prevent="save">
       <div class="surface flex flex-wrap items-center gap-4 p-5">
         <img v-if="image" :src="image" alt="Profile photo preview" width="112" height="112" class="aspect-square w-24 rounded-xl object-cover" />
-        <div class="space-y-2"><label class="field-label">Profile photo (maximum 5 MB)<input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="field" @change="chooseFile" /></label>
-          <button v-if="file" type="button" class="button-secondary" @click="clearFile">Discard selected photo</button>
-          <button v-else-if="profile?.image" type="button" class="button-secondary" @click="removeImage">Remove photo</button>
+        <div class="min-w-0 space-y-2"><label class="field-label">Profile photo (maximum 5 MB)<input ref="photoInput" type="file" accept="image/png,image/jpeg,image/webp,image/gif" :disabled="saving || removing" class="field" @change="chooseFile" /></label>
+          <div class="flex flex-wrap gap-2">
+            <button v-if="image" type="button" class="button-secondary" :disabled="saving || removing" @click="editPhoto">{{ file ? 'Crop preview' : 'Crop current photo' }}</button>
+            <button v-if="file" type="button" class="button-secondary" :disabled="saving" @click="clearFile">Discard selected photo</button>
+            <button v-else-if="profile?.image" type="button" class="button-secondary" :disabled="saving || removing" @click="removeImage">Remove photo</button>
+          </div>
         </div>
       </div>
       <div class="surface grid gap-4 p-5 sm:grid-cols-2">
@@ -95,7 +127,8 @@ async function removeImage() {
           <input v-else v-model.trim="values[field.key]" class="field" :type="field.type || 'text'" :required="field.required" />
         </label>
       </div>
-      <button type="submit" class="button-primary" :disabled="saving">{{ saving ? "Saving…" : "Save profile" }}</button>
+      <button type="submit" class="button-primary" :disabled="saving || removing">{{ saving ? "Saving…" : "Save profile" }}</button>
     </form>
+    <ProfilePhotoCrop v-if="cropSource" :source="cropSource.url" :original="cropSource.original" :max-bytes="maxPhotoBytes" @close="closeCrop" @select="selectPhoto" />
   </section>
 </template>
