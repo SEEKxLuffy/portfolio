@@ -131,12 +131,14 @@ export function tags(value: string | null | undefined) {
   return [...new Set((value ?? "").split(",").map((tag) => tag.trim()).filter(Boolean))];
 }
 
-export function externalUrl(value: string | null | undefined) {
-  if (!value || !/^https?:\/\//i.test(value)) return undefined;
+export function externalUrl(value: string | null | undefined, base?: string) {
+  if (!value || (base === undefined && !/^https?:\/\//i.test(value))) return undefined;
 
   try {
-    const url = new URL(value);
-    return url.username || url.password ? undefined : url.href;
+    const url = new URL(value, base);
+    if ((url.protocol === "http:" || url.protocol === "https:") && !url.username && !url.password) {
+      return url.href;
+    }
   } catch {
     return undefined;
   }
