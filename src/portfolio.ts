@@ -132,9 +132,14 @@ export function tags(value: string | null | undefined) {
 }
 
 export function externalUrl(value: string | null | undefined) {
-  if (!value || !/^https?:\/\//i.test(value) || !URL.canParse(value)) return undefined;
-  const url = new URL(value);
-  return url.username || url.password ? undefined : url.href;
+  if (!value || !/^https?:\/\//i.test(value)) return undefined;
+
+  try {
+    const url = new URL(value);
+    return url.username || url.password ? undefined : url.href;
+  } catch {
+    return undefined;
+  }
 }
 
 export function monthYear(date: string | null) {
