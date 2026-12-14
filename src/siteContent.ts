@@ -26,7 +26,8 @@ export function loadSite(force = false): Promise<void> {
   error.value = "";
   const controller = new AbortController();
   active = controller;
-  request = apiJson<SiteContent>("/api/site", { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) })
+  const timeout = setTimeout(() => controller.abort(), 90000);
+  request = apiJson<SiteContent>("/api/site", { signal: controller.signal })
     .then((data) => {
       if (active !== controller) return;
       content.value = { ...data, projects: publishedProjects(data.projects) };
@@ -36,6 +37,7 @@ export function loadSite(force = false): Promise<void> {
       if (active !== controller) return;
       error.value = "Portfolio content is temporarily unavailable. Please try again.";
     }).finally(() => {
+      clearTimeout(timeout);
       if (active !== controller) return;
       active = undefined;
       pending.value = false;

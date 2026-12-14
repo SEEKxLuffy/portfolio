@@ -15,14 +15,22 @@ export function apiUrl(path: string) {
 
 export async function apiFetch(url: string, options: RequestInit = {}) {
   const stagingWrite = IS_STAGING && !["GET", "HEAD"].includes((options.method || "GET").toUpperCase());
-  const signal = options.signal ?? AbortSignal.timeout(15000);
+  const controller = options.signal ? undefined : new AbortController();
+  const timeout = controller
+    ? setTimeout(() => controller.abort(), 90000)
+    : undefined;
+  const signal = options.signal ?? controller?.signal;
+  try {
   if (stagingWrite) {
     const response = await fetch(apiUrl("/api/ready"), { signal, redirect: "error", cache: "no-store" });
     if (!response.ok || response.headers.get("X-Portfolio-Environment") !== "staging") {
       throw new ApiError(503, "Staging writes require a ready staging API.");
     }
   }
-  return fetch(url, { ...options, signal, redirect: stagingWrite ? "error" : options.redirect });
+  return await fetch(url, { ...options, signal, redirect: stagingWrite ? "error" : options.redirect });
+  } finally {
+    if (timeout !== undefined) clearTimeout(timeout);
+  }
 }
 
 export function apiResponse(path: string, options: RequestInit = {}) {
