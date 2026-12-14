@@ -25,11 +25,7 @@ const loaded = ref(false);
 const saving = ref(false);
 const error = ref("");
 const dirty = computed(() => loaded.value && (Boolean(file.value) || JSON.stringify(values.value) !== snapshot.value));
-const image = computed(() => {
-  if (preview.value) return preview.value;
-  const existing = profile.value?.image;
-  return existing && URL.canParse(existing, API_URL) ? externalUrl(new URL(existing, API_URL).href) : undefined;
-});
+const image = computed(() => preview.value || externalUrl(profile.value?.image, API_URL));
 useUnsavedChanges(dirty);
 
 function clearFile() {

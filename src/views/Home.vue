@@ -8,10 +8,7 @@ import ContentStatus from "../components/ContentStatus.vue";
 
 const { profile, projects, content, settings } = useSiteContent();
 const featured = computed(() => settings.value?.show_featured === false ? [] : projects.value.filter((project) => project.featured));
-const image = computed(() => {
-  const value = profile.value?.image;
-  return value && URL.canParse(value, API_URL) ? externalUrl(new URL(value, API_URL).href) : undefined;
-});
+const image = computed(() => externalUrl(profile.value?.image, API_URL));
 </script>
 
 <template>
